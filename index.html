@@ -1,0 +1,334 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Control de Asistencia y Roles</title>
+  <style>
+    :root { --primary: #2563eb; --bg: #f8fafc; --card: #ffffff; --text: #1e293b; --border: #cbd5e1; }
+    body { font-family: system-ui, -apple-system, sans-serif; background: var(--bg); color: var(--text); margin: 0; padding: 16px; }
+    .container { max-width: 840px; margin: 0 auto; }
+    .header, .card { background: var(--card); padding: 18px; border-radius: 12px; box-shadow: 0 2px 8px rgba(0,0,0,0.05); margin-bottom: 14px; }
+    h1 { margin: 0 0 8px 0; font-size: 1.35rem; }
+    .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-top: 10px; }
+    label { display: block; font-size: 0.82rem; font-weight: 600; color: #475569; margin-bottom: 4px; }
+    select, input[type="date"], input[type="text"] { width: 100%; padding: 10px; border: 1px solid var(--border); border-radius: 8px; font-size: 0.95rem; box-sizing: border-box; background: #fff; }
+    .info-bar { background: #eff6ff; border-left: 4px solid var(--primary); padding: 10px 14px; border-radius: 6px; margin-top: 12px; font-size: 0.9rem; }
+    .selector-bar { display: flex; gap: 10px; align-items: end; flex-wrap: wrap; }
+    .selector-bar > div { flex: 1; min-width: 240px; }
+    .btn-add { padding: 10px 14px; background: #0f172a; color: #fff; border: none; border-radius: 8px; font-weight: 600; cursor: pointer; white-space: nowrap; }
+    .btn-all { padding: 10px 14px; background: #e2e8f0; color: #0f172a; border: none; border-radius: 8px; font-weight: 600; cursor: pointer; white-space: nowrap; }
+    .paciente-top { display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; margin-bottom: 8px; }
+    .paciente-nombre { font-weight: 700; font-size: 1.05rem; }
+    .meta-tags { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
+    .rol-badge { background: #fef3c7; color: #92400e; padding: 4px 10px; border-radius: 999px; font-size: 0.8rem; font-weight: 700; }
+    .area-badge { background: #e0f2fe; color: #075985; padding: 4px 10px; border-radius: 999px; font-size: 0.8rem; font-weight: 700; }
+    .hora-row { display: flex; justify-content: space-between; align-items: center; gap: 10px; margin-bottom: 10px; flex-wrap: wrap; }
+    .btn-hora { background: #f1f5f9; color: #0f172a; border: 1px solid var(--border); padding: 7px 12px; border-radius: 8px; font-weight: 600; cursor: pointer; font-size: 0.85rem; }
+    .status-group { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; margin-bottom: 10px; }
+    .btn-status { padding: 9px 4px; border: 1px solid var(--border); background: #fff; border-radius: 7px; cursor: pointer; font-weight: 600; font-size: 0.85rem; }
+    .btn-status.active[data-val="Puntual"] { background: #16a34a; color: #fff; border-color: #16a34a; }
+    .btn-status.active[data-val="Retraso"] { background: #ea580c; color: #fff; border-color: #ea580c; }
+    .btn-status.active[data-val="Ausencia"] { background: #dc2626; color: #fff; border-color: #dc2626; }
+    .btn-status.active[data-val="Permiso"] { background: #2563eb; color: #fff; border-color: #2563eb; }
+    .bottom-row { display: flex; gap: 10px; align-items: center; }
+    .role-check { display: flex; align-items: center; gap: 6px; font-size: 0.9rem; font-weight: 600; white-space: nowrap; background: #f1f5f9; padding: 9px 12px; border-radius: 7px; cursor: pointer; }
+    .btn-remove { background: transparent; border: none; color: #dc2626; font-weight: 700; cursor: pointer; font-size: 0.85rem; }
+    .btn-save { width: 100%; padding: 14px; background: var(--primary); color: #fff; border: none; border-radius: 10px; font-size: 1.05rem; font-weight: 700; cursor: pointer; margin-top: 8px; }
+    .btn-save:disabled { background: #94a3b8; }
+    @media (max-width: 600px) {
+      .grid-2, .status-group { grid-template-columns: 1fr 1fr; }
+      .selector-bar, .bottom-row { flex-direction: column; align-items: stretch; }
+    }
+  </style>
+</head>
+<body>
+
+<div class="container">
+  <div class="header">
+    <h1>Control de Asistencia y Rol Diario</h1>
+    <div class="grid-2">
+      <div>
+        <label>Fecha de Registro</label>
+        <input type="date" id="fechaInput">
+      </div>
+      <div>
+        <label>Actividad del Día (<span id="diaLabel">...</span>)</label>
+        <select id="actividadSelect"><option>Cargando actividades...</option></select>
+      </div>
+    </div>
+    <div class="info-bar" id="infoActividad">Selecciona una actividad para ver horario y tolerancia.</div>
+  </div>
+
+  <div class="card">
+    <div class="selector-bar">
+      <div>
+        <label>Escoger Paciente</label>
+        <select id="pacienteSelect"><option>Cargando pacientes...</option></select>
+      </div>
+      <button type="button" class="btn-add" onclick="agregarPacienteSeleccionado()">+ Agregar</button>
+      <button type="button" class="btn-all" onclick="cargarTodosLosPacientes()">+ Cargar Todos</button>
+    </div>
+  </div>
+
+  <div id="listaTarjetas"></div>
+
+  <button class="btn-save" id="btnGuardar" onclick="guardarTodo()">Guardar Asistencia en Excel / Sheets</button>
+</div>
+
+<script>
+  const API_URL = "https://script.google.com/macros/s/AKfycbwKt9qYOOJM4fGFDjIRdb0fMaG8CxMt7os6gglK6neWbgpbYViCVngu94gtYquOs4Y9/exec";
+
+  let actividadesData = [];
+  let personasData = [];
+  let tarjetasActivas = [];
+
+  const diasSemana = ['Domingo', 'Lunes', 'Martes', 'Miercoles', 'Jueves', 'Viernes', 'Sabado'];
+  const fechaInput = document.getElementById('fechaInput');
+  const hoy = new Date();
+  fechaInput.value = hoy.toISOString().split('T')[0];
+
+  fechaInput.addEventListener('change', cargarDatosDelDia);
+  document.getElementById('actividadSelect').addEventListener('change', actualizarInfoActividad);
+
+  async function cargarDatosDelDia() {
+    const fechaObj = new Date(fechaInput.value + 'T12:00:00');
+    const nombreDia = diasSemana[fechaObj.getDay()];
+    document.getElementById('diaLabel').textContent = nombreDia;
+
+    try {
+      const resp = await fetch(`${API_URL}?dia=${encodeURIComponent(nombreDia)}`);
+      const data = await resp.json();
+      actividadesData = data.actividades || [];
+      personasData = data.personas || [];
+
+      const actSelect = document.getElementById('actividadSelect');
+      actSelect.innerHTML = "";
+      if (actividadesData.length === 0) {
+        actSelect.innerHTML = "<option value=''>No hay actividades este día</option>";
+      } else {
+        actividadesData.forEach((act, idx) => {
+          const opt = document.createElement('option');
+          opt.value = idx;
+          opt.textContent = `${act.horaInicio} - ${act.actividad}`;
+          actSelect.appendChild(opt);
+        });
+      }
+
+      const pacSelect = document.getElementById('pacienteSelect');
+      pacSelect.innerHTML = "";
+      if (personasData.length === 0) {
+        pacSelect.innerHTML = "<option value=''>Sin pacientes activos (revisa columna Activo = SI)</option>";
+      } else {
+        personasData.forEach((p, idx) => {
+          const opt = document.createElement('option');
+          opt.value = idx;
+          opt.textContent = `${p.nombre} — Rol: ${p.rolSemanal || 'Sin rol'}`;
+          pacSelect.appendChild(opt);
+        });
+      }
+
+      actualizarInfoActividad();
+    } catch (err) {
+      alert("Error al conectar con Google Sheets. Revisa tu API_URL y que la implementación esté actualizada.");
+    }
+  }
+
+  function actualizarInfoActividad() {
+    const idx = document.getElementById('actividadSelect').value;
+    if (idx === "" || !actividadesData[idx]) {
+      document.getElementById('infoActividad').textContent = "Sin actividad seleccionada.";
+      return;
+    }
+    const act = actividadesData[idx];
+    document.getElementById('infoActividad').innerHTML =
+      `<strong>Hora Pautada:</strong> ${act.horaInicio} | <strong>Tolerancia:</strong> ${act.tolerancia} min | <strong>Actividad:</strong> ${act.actividad}`;
+  }
+
+  function crearObjetoTarjeta(p) {
+    return {
+      uid: Date.now() + Math.random(),
+      persona: p.nombre,
+      rolSemanal: p.rolSemanal || "Sin rol asignado",
+      grupo: p.grupo || "",
+      horaReal: "",
+      minutosDif: 0,
+      estatus: "Puntual",
+      cumpleRol: "SI",
+      observaciones: ""
+    };
+  }
+
+  function agregarPacienteSeleccionado() {
+    const pacIdx = document.getElementById('pacienteSelect').value;
+    if (pacIdx === "" || !personasData[pacIdx]) return;
+
+    const p = personasData[pacIdx];
+    if (tarjetasActivas.some(t => t.persona === p.nombre)) {
+      alert(`${p.nombre} ya está en la lista.`);
+      return;
+    }
+
+    tarjetasActivas.push(crearObjetoTarjeta(p));
+    renderizarTarjetas();
+  }
+
+  function cargarTodosLosPacientes() {
+    if (personasData.length === 0) return alert("No hay pacientes activos para cargar.");
+    personasData.forEach(p => {
+      if (!tarjetasActivas.some(t => t.persona === p.nombre)) {
+        tarjetasActivas.push(crearObjetoTarjeta(p));
+      }
+    });
+    renderizarTarjetas();
+  }
+
+  function eliminarTarjeta(uid) {
+    tarjetasActivas = tarjetasActivas.filter(t => t.uid !== uid);
+    renderizarTarjetas();
+  }
+
+  function obtenerHoraActual() {
+    const now = new Date();
+    return now.toTimeString().slice(0, 5);
+  }
+
+  function calcularDiferenciaMinutos(horaPautada, horaReal) {
+    const [h1, m1] = horaPautada.split(':').map(Number);
+    const [h2, m2] = horaReal.split(':').map(Number);
+    return (h2 * 60 + m2) - (h1 * 60 + m1);
+  }
+
+  function marcarHora(uid) {
+    const actIdx = document.getElementById('actividadSelect').value;
+    if (actIdx === "") return alert("Selecciona primero una actividad.");
+    const act = actividadesData[actIdx];
+    const item = tarjetasActivas.find(t => t.uid === uid);
+    if (!item) return;
+
+    const horaReal = obtenerHoraActual();
+    const diff = calcularDiferenciaMinutos(act.horaInicio, horaReal);
+
+    item.horaReal = horaReal;
+    item.minutosDif = diff;
+    item.estatus = diff > act.tolerancia ? "Retraso" : "Puntual";
+
+    renderizarTarjetas();
+  }
+
+  function setEstatus(uid, estatus) {
+    const item = tarjetasActivas.find(t => t.uid === uid);
+    if (!item) return;
+    item.estatus = estatus;
+    if (estatus === "Ausencia") {
+      item.cumpleRol = "NO";
+    }
+    renderizarTarjetas();
+  }
+
+  function setRol(uid, checked) {
+    const item = tarjetasActivas.find(t => t.uid === uid);
+    if (!item) return;
+    item.cumpleRol = checked ? "SI" : "NO";
+  }
+
+  function setObs(uid, valor) {
+    const item = tarjetasActivas.find(t => t.uid === uid);
+    if (!item) return;
+    item.observaciones = valor;
+  }
+
+  function renderizarTarjetas() {
+    const cont = document.getElementById('listaTarjetas');
+    cont.innerHTML = "";
+
+    tarjetasActivas.forEach(item => {
+      const card = document.createElement('div');
+      card.className = 'card';
+      const textoHora = item.horaReal
+        ? `Hora marcada: ${item.horaReal} (${item.minutosDif > 0 ? '+' + item.minutosDif : item.minutosDif} min)`
+        : "⏱ Marcar hora actual";
+
+      card.innerHTML = `
+        <div class="paciente-top">
+          <span class="paciente-nombre">${item.persona}</span>
+          <div class="meta-tags">
+            <span class="rol-badge">Rol: ${item.rolSemanal}</span>
+            ${item.grupo ? `<span class="area-badge">${item.grupo}</span>` : ""}
+            <button type="button" class="btn-remove" onclick="eliminarTarjeta(${item.uid})">✕ Quitar</button>
+          </div>
+        </div>
+
+        <div class="hora-row">
+          <button type="button" class="btn-hora" onclick="marcarHora(${item.uid})">${textoHora}</button>
+        </div>
+
+        <div class="status-group">
+          <button type="button" class="btn-status ${item.estatus === 'Puntual' ? 'active' : ''}" data-val="Puntual" onclick="setEstatus(${item.uid}, 'Puntual')">Puntual</button>
+          <button type="button" class="btn-status ${item.estatus === 'Retraso' ? 'active' : ''}" data-val="Retraso" onclick="setEstatus(${item.uid}, 'Retraso')">Retraso</button>
+          <button type="button" class="btn-status ${item.estatus === 'Ausencia' ? 'active' : ''}" data-val="Ausencia" onclick="setEstatus(${item.uid}, 'Ausencia')">Ausencia</button>
+          <button type="button" class="btn-status ${item.estatus === 'Permiso' ? 'active' : ''}" data-val="Permiso" onclick="setEstatus(${item.uid}, 'Permiso')">Permiso</button>
+        </div>
+
+        <div class="bottom-row">
+          <label class="role-check">
+            <input type="checkbox" ${item.cumpleRol === 'SI' ? 'checked' : ''} onchange="setRol(${item.uid}, this.checked)">
+            Cumplió su rol
+          </label>
+          <input type="text" value="${item.observaciones}" placeholder="Observación, minutos de retraso o motivo de permiso..." oninput="setObs(${item.uid}, this.value)">
+        </div>
+      `;
+      cont.appendChild(card);
+    });
+  }
+
+  async function guardarTodo() {
+    const actIdx = document.getElementById('actividadSelect').value;
+    if (actIdx === "" || !actividadesData[actIdx]) return alert("Selecciona una actividad.");
+    if (tarjetasActivas.length === 0) return alert("Agrega o carga al menos un paciente antes de guardar.");
+
+    const act = actividadesData[actIdx];
+    const fecha = fechaInput.value;
+    const dia = document.getElementById('diaLabel').textContent;
+
+    const registros = tarjetasActivas.map(t => ({
+      fecha,
+      dia,
+      actividad: act.actividad,
+      horaPautada: act.horaInicio,
+      horaReal: t.horaReal || (t.estatus === "Ausencia" || t.estatus === "Permiso" ? "-" : act.horaInicio),
+      minutosDif: t.minutosDif,
+      persona: t.persona,
+      estatus: t.estatus,
+      cumpleRol: t.cumpleRol,
+      observaciones: t.observaciones,
+      rolSemanal: t.rolSemanal,
+      grupo: t.grupo
+    }));
+
+    const btn = document.getElementById('btnGuardar');
+    btn.disabled = true;
+    btn.textContent = "Guardando...";
+
+    try {
+      await fetch(API_URL, {
+        method: 'POST',
+        mode: 'no-cors',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ registros })
+      });
+      alert("✅ Asistencia y rol guardados en Google Sheets.");
+      tarjetasActivas = [];
+      renderizarTarjetas();
+    } catch (err) {
+      alert("Error al guardar: " + err);
+    } finally {
+      btn.disabled = false;
+      btn.textContent = "Guardar Asistencia en Excel / Sheets";
+    }
+  }
+
+  cargarDatosDelDia();
+</script>
+</body>
+</html>
